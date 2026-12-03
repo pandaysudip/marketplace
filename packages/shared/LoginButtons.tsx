@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "./supabase";
 import { ConfigContext } from "./Shell";
+import ChatWindow from "./ChatWindow";
 import type { AppConfig } from "./types";
 
 const input = { height: 48, width: "100%" } as const;
@@ -213,6 +214,58 @@ function EditRow({
   );
 }
 
+function Inbox({ uid }: { uid: string }) {
+  const config = useContext(ConfigContext)!;
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    supabase
+      .from("conversations")
+      .select("id,buyer_id,seller_id,created_at,listings(title,site)")
+      .or(`buyer_id.eq.${uid},seller_id.eq.${uid}`)
+      .order("created_at", { ascending: false })
+      .then(({ data }) =>
+        setRows(
+          (data ?? []).filter((c: any) => {
+            const l = Array.isArray(c.listings) ? c.listings[0] : c.listings;
+            return l?.site === config.site;
+          }),
+        ),
+      );
+  }, [uid, config.site]);
+  return (
+    <div style={{ marginTop: 24 }}>
+      <h2>Messages</h2>
+      {rows === null && <p className="muted">Loading…</p>}
+      {rows?.length === 0 && (
+        <p className="muted">
+          No conversations yet. Open a listing and tap Chat to start one.
+        </p>
+      )}
+      <div style={{ display: "grid", gap: 8 }}>
+        {rows?.map((c) => {
+          const l = Array.isArray(c.listings) ? c.listings[0] : c.listings;
+          return (
+            <div key={c.id}>
+              <button
+                className={open === c.id ? "" : "ghost"}
+                style={{ width: "100%", textAlign: "left" }}
+                onClick={() => setOpen(open === c.id ? null : c.id)}
+              >
+                {l?.title}{" "}
+                <span style={{ fontWeight: 400 }}>
+                  · you are the {c.buyer_id === uid ? "buyer" : "seller"}
+                </span>
+              </button>
+              {open === c.id && <ChatWindow conversationId={c.id} myId={uid} />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function MyListings({ uid }: { uid: string }) {
   const config = useContext(ConfigContext)!;
   const [rows, setRows] = useState<any[] | null>(null);
@@ -371,6 +424,7 @@ export default function LoginButtons(_props: { accent?: string }) {
             </button>
           </div>
         </div>
+        <Inbox uid={user.id} />
         <MyListings uid={user.id} />
       </div>
     );
