@@ -1,0 +1,1 @@
+{"name":"marketplace","private":true,"workspaces":["apps/*","packages/*"],"scripts":{"dev:books":"npm -w apps/books run dev","dev:vehicles":"npm -w apps/vehicles run dev"}}
