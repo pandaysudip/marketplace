@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import ChatWindow from "./ChatWindow";
+import { maskContacts, maskPhone } from "./mask";
 import type { AppConfig } from "./types";
 
 export default function ListingDetail({
@@ -27,7 +28,7 @@ export default function ListingDetail({
   // one tap: fetch the number (login needed) and open the phone dialer or WhatsApp
   const contact = async (how: "call" | "wa") => {
     const { data: s } = await supabase.auth.getSession();
-    if (!s.session) return setMsg("Please log in to see the seller number.");
+    if (!s.session) return setMsg("Please log in to call the seller.");
     const { data, error } = await supabase.rpc("seller_phone", {
       p_listing: id,
     });
@@ -78,18 +79,18 @@ export default function ListingDetail({
           />
         ))}
       </div>
-      <h1>{l.title}</h1>
+      <h1>{maskContacts(l.title)}</h1>
       <h2 style={{ color: "var(--accent)" }}>
         Rs. {Number(l.price).toLocaleString("en-IN")}{" "}
         {l.negotiable && <small>(negotiable)</small>}
       </h2>
-      <p className="muted">{l.area}</p>
+      <p className="muted">{maskContacts(l.area)}</p>
       {Object.entries(l.details || {}).map(([k, v]) => (
         <div key={k}>
-          <b>{k.replace(/_/g, " ")}:</b> {String(v)}
+          <b>{k.replace(/_/g, " ")}:</b> {maskContacts(v)}
         </div>
       ))}
-      <p>{l.description}</p>
+      <p>{maskContacts(l.description)}</p>
       <div
         style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "16px 0" }}
       >
@@ -108,7 +109,7 @@ export default function ListingDetail({
             href={`tel:${phone}`}
             style={{ color: "var(--accent)", fontWeight: 700 }}
           >
-            {phone}
+            +977 {maskPhone(phone.replace("+977", ""))}
           </a>
         </p>
       )}

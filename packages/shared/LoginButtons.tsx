@@ -4,9 +4,15 @@ import Link from "next/link";
 import { supabase } from "./supabase";
 import { ConfigContext } from "./Shell";
 import ChatWindow from "./ChatWindow";
+import { maskContacts, maskEmail } from "./mask";
 import type { AppConfig } from "./types";
 
 const input = { height: 48, width: "100%" } as const;
+
+const normalize = (p: string) => {
+  const m = p.replace(/[\s-]/g, "").match(/^(?:\+977)?(9[678]\d{8})$/);
+  return m ? "+977" + m[1] : null;
+};
 
 function EditRow({
   row,
@@ -32,9 +38,23 @@ function EditRow({
   const [images, setImages] = useState<string[]>(row.images ?? []);
   const [files, setFiles] = useState<File[]>([]);
   const [newLoc, setNewLoc] = useState(false);
+  const [phone, setPhone] = useState("");
   const [msg, setMsg] = useState("");
+  useEffect(() => {
+    supabase
+      .from("listing_contacts")
+      .select("phone")
+      .eq("listing_id", row.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setPhone(String(data.phone).replace("+977", ""));
+      });
+  }, [row.id]);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    const p = normalize(phone);
+    if (!p)
+      return setMsg("Enter a valid Nepali mobile number, like 98XXXXXXXX.");
     setMsg("Saving…");
     const urls: string[] = files.length > 0 ? [] : [...images]; // new photos replace the current ones
     for (const file of files.slice(0, 4)) {
@@ -73,7 +93,11 @@ function EditRow({
       .from("listings")
       .update(patch)
       .eq("id", row.id);
-    if (error) setMsg(error.message);
+    if (error) return setMsg(error.message);
+    const { error: cErr } = await supabase
+      .from("listing_contacts")
+      .upsert({ listing_id: row.id, phone: p });
+    if (cErr) setMsg(cErr.message);
     else onDone();
   };
   const setD = (k: string, v: string) => setDetails({ ...details, [k]: v });
@@ -98,6 +122,16 @@ function EditRow({
         aria-label="Price"
         value={f.price}
         onChange={(e) => setF({ ...f, price: e.target.value })}
+      />
+      <input
+        style={input}
+        required
+        type="tel"
+        inputMode="numeric"
+        aria-label="Mobile number"
+        placeholder="Your mobile number (98XXXXXXXX)"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
       />
       {config.fields.map((fd) =>
         fd.type === "select" ? (
@@ -252,7 +286,7 @@ function Inbox({ uid }: { uid: string }) {
                 style={{ width: "100%", textAlign: "left" }}
                 onClick={() => setOpen(open === c.id ? null : c.id)}
               >
-                {l?.title}{" "}
+                {maskContacts(l?.title)}{" "}
                 <span style={{ fontWeight: 400 }}>
                   · you are the {c.buyer_id === uid ? "buyer" : "seller"}
                 </span>
@@ -333,7 +367,7 @@ function MyListings({ uid }: { uid: string }) {
                   {r.images?.[0] && <img src={r.images[0]} alt="" />}
                 </div>
                 <div>
-                  <div className="title">{r.title}</div>
+                  <div className="title">{maskContacts(r.title)}</div>
                   <div className="price" style={{ fontSize: 16 }}>
                     Rs. {Number(r.price).toLocaleString("en-IN")}
                   </div>
@@ -412,9 +446,12 @@ export default function LoginButtons(_props: { accent?: string }) {
           <p>
             You are logged in as
             <br />
-            <strong>{user.user_metadata?.full_name || user.email}</strong>
+            <strong>
+              {maskContacts(user.user_metadata?.full_name) ||
+                maskEmail(user.email ?? "")}
+            </strong>
           </p>
-          <p className="muted">{user.email}</p>
+          <p className="muted">{maskEmail(user.email ?? "")}</p>
           <div style={{ display: "grid", gap: 12 }}>
             <Link href="/post">
               <button style={{ width: "100%" }}>Post a listing</button>

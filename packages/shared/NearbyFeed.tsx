@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "./supabase";
 import { CITIES, useLocation } from "./useLocation";
+import { maskContacts } from "./mask";
 import type { AppConfig } from "./types";
 
 const fmtKm = (km: number) =>
@@ -202,20 +203,20 @@ export default function NearbyFeed({ config }: { config: AppConfig }) {
                   {it.details?.type && (
                     <span className="badge">{it.details.type}</span>
                   )}
-                  <div className="title">{it.title}</div>
+                  <div className="title">{maskContacts(it.title)}</div>
                   <div className="price">
                     Rs. {Number(it.price).toLocaleString("en-IN")}
                   </div>
                   <div className="muted">
                     {Object.entries(it.details || {})
                       .filter(([k, v]) => v && k !== "type")
-                      .map(([, v]) => v)
+                      .map(([, v]) => maskContacts(v))
                       .slice(0, 3)
                       .join(" · ")}
                   </div>
                   <div className="muted">
                     {fmtKm(it.distance_km)}
-                    {it.area ? ` · ${it.area}` : ""}
+                    {it.area ? ` · ${maskContacts(it.area)}` : ""}
                   </div>
                 </div>
               </Link>
